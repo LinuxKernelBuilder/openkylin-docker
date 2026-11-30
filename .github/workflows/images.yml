@@ -68,14 +68,14 @@ jobs:
         run: |
           ./scripts/ccache.sh
           for target in base dev kernel; do
-            tag="openkylin:huanghe-$target"
+            tag="openkylin:2.0sp2-$target"
             docker buildx build --load --target "$target" --platform "linux/$ARCH" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$tag" .
             ./scripts/smoke.sh "$target" "$tag" "$ARCH"
           done
       - name: Export tested image layers for publishing
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: docker save openkylin:huanghe-{base,dev,kernel} | gzip -1 > .build/images.tar.gz
+        run: docker save openkylin:2.0sp2-{base,dev,kernel} | gzip -1 > .build/images.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -107,7 +107,7 @@ jobs:
           for arch in amd64 arm64; do
             docker load -i "images/images-$arch/images.tar.gz"
             for target in base dev kernel; do
-              local_tag="openkylin:huanghe-$target"
+              local_tag="openkylin:2.0sp2-$target"
               test "$(docker image inspect -f '{{.Architecture}}' "$local_tag")" = "$arch"
               ref="$repo:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$target-$arch"
               docker tag "$local_tag" "$ref"
@@ -118,7 +118,7 @@ jobs:
             done
           done
           for target in base dev kernel; do
-            docker buildx imagetools create -t "$repo:huanghe-$target" \
+            docker buildx imagetools create -t "$repo:2.0sp2-$target" \
               -t "$repo:sha-$GITHUB_SHA-$target" \
               "$(cat "digest-$target-amd64")" "$(cat "digest-$target-arm64")"
             docker buildx imagetools inspect "$repo:sha-$GITHUB_SHA-$target"

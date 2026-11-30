@@ -6,5 +6,5 @@ case "$target" in base|dev|kernel) ;; *) echo "Usage: $0 [base|dev|kernel]" >&2;
 ./scripts/bootstrap.sh
 if [[ $target != base ]]; then ./scripts/ccache.sh; fi
 docker buildx build --load --platform "linux/$(dpkg --print-architecture)" \
-    --target "$target" --tag "openkylin:huanghe-$target" .
-./scripts/smoke.sh "$target" "openkylin:huanghe-$target" "$(dpkg --print-architecture)"
+    --target "$target" --tag "openkylin:2.0sp2-$target" .
+./scripts/smoke.sh "$target" "openkylin:2.0sp2-$target" "$(dpkg --print-architecture)"

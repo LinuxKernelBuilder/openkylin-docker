@@ -13,11 +13,17 @@ download "https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/
 echo "023b1af9e2ba8a56b9b6c939d7a12728e2644090f2de1966c98bfe262d96c0b9  $state/keyring.tar.xz" | sha256sum -c -
 tar -xOf "$state/keyring.tar.xz" openkylin-keyring-ok3/keyrings/openkylin-archive-keyring.gpg > "$keyring"
 echo "5743a461eaad03a40caddfb115d8dc77663e6565c2161c470dc5a94ea98df1f2  $keyring" | sha256sum -c -
-for suite in huanghe huanghe-updates huanghe-security; do
+sources="$state/sources.list"
+: > "$sources"
+for suite in nile nile-updates nile-security nile.bedrock nile.bedrock-updates nile.bedrock-security; do
+    codename=${suite%%-*}
+    version=2.0
+    if [[ $codename == nile.bedrock ]]; then version=2.0sp2; fi
     download "$archive/dists/$suite/InRelease" "$state/$suite.InRelease"
     gpgv --keyring "$PWD/$keyring" --output - "$state/$suite.InRelease" > "$state/$suite.Release"
     grep -Fxq 'Origin: openKylin' "$state/$suite.Release"
     grep -Fxq "Suite: $suite" "$state/$suite.Release"
-    grep -Fxq 'Codename: huanghe' "$state/$suite.Release"
-    grep -Fxq 'Version: 3.0' "$state/$suite.Release"
+    grep -Fxq "Codename: $codename" "$state/$suite.Release"
+    grep -Fxq "Version: $version" "$state/$suite.Release"
+    echo "deb [signed-by=/etc/apt/keyrings/openkylin.gpg] $archive $suite main" >> "$sources"
 done
