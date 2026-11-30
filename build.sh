@@ -1,11 +1,10 @@
-#!/bin/bash
-#从docker内生成根文件系统
-set -e
-
-apt update
-
-export DEBIAN_FRONTEND=noninteractive
-
-apt install multistrap -y
-
-multistrap -f yangtze.multistrap
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+target=${1:-base}
+case "$target" in base|dev|kernel) ;; *) echo "Usage: $0 [base|dev|kernel]" >&2; exit 2;; esac
+./scripts/bootstrap.sh
+if [[ $target != base ]]; then ./scripts/ccache.sh; fi
+docker buildx build --load --platform "linux/$(dpkg --print-architecture)" \
+    --target "$target" --tag "openkylin:huanghe-$target" .
+./scripts/smoke.sh "$target" "openkylin:huanghe-$target" "$(dpkg --print-architecture)"

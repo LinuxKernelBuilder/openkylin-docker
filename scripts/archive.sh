@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run from the repository root. The signed metadata also identifies cache inputs.
+set -euo pipefail
+archive=https://archive.openkylin.top/openkylin
+state=.build/archive
+mkdir -p "$state"
+download() {
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --connect-timeout 15 --max-time 120 --retry 3 "$1" -o "$2"
+}
+keyring=$state/archive.gpg
+download "$archive/pool/main/o/openkylin-keyring/openkylin-keyring_2022.05.12-ok3.tar.xz" "$state/keyring.tar.xz"
+echo "023b1af9e2ba8a56b9b6c939d7a12728e2644090f2de1966c98bfe262d96c0b9  $state/keyring.tar.xz" | sha256sum -c -
+tar -xOf "$state/keyring.tar.xz" openkylin-keyring-ok3/keyrings/openkylin-archive-keyring.gpg > "$keyring"
+echo "5743a461eaad03a40caddfb115d8dc77663e6565c2161c470dc5a94ea98df1f2  $keyring" | sha256sum -c -
+for suite in huanghe huanghe-updates huanghe-security; do
+    download "$archive/dists/$suite/InRelease" "$state/$suite.InRelease"
+    gpgv --keyring "$PWD/$keyring" --output - "$state/$suite.InRelease" > "$state/$suite.Release"
+    grep -Fxq 'Origin: openKylin' "$state/$suite.Release"
+    grep -Fxq "Suite: $suite" "$state/$suite.Release"
+    grep -Fxq 'Codename: huanghe' "$state/$suite.Release"
+    grep -Fxq 'Version: 3.0' "$state/$suite.Release"
+done

@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!.build/
+.build/*
+!.build/rootfs.tar.gz
+!.build/ccache
