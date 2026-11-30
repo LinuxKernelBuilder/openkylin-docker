@@ -16,6 +16,7 @@ chmod 0755 "$tmp"
 install -m 0644 .build/archive/archive.gpg "$tmp/keyring.gpg"
 deb="deb [signed-by=$tmp/keyring.gpg] $archive"
 sudo mmdebstrap --mode=root --variant=essential --architectures="$arch" \
+    --hook-dir=/usr/share/mmdebstrap/hooks/merged-usr \
     --aptopt='Acquire::Retries "3"' \
     --setup-hook="mkdir -p \"\$1$tmp\"" \
     --setup-hook="upload $tmp/keyring.gpg $tmp/keyring.gpg" \
