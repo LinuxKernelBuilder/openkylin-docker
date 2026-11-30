@@ -16,8 +16,7 @@ sudo mmdebstrap --mode=root --variant=essential --architectures="$arch" \
     --keyring="$PWD/.build/archive/archive.gpg" --aptopt='Acquire::Retries "3"' \
     --include=apt,ca-certificates,passwd,bash \
     --customize-hook="mkdir -p \"\$1/etc/apt/keyrings\"" \
-    --customize-hook='copy-in .build/archive/archive.gpg /etc/apt/keyrings/' \
-    --customize-hook="mv \"\$1/etc/apt/keyrings/archive.gpg\" \"\$1$key\"" \
+    --customize-hook="upload .build/archive/archive.gpg $key" \
     --customize-hook='upload .build/archive/sources.list /etc/apt/sources.list' \
     huanghe "$tmp/rootfs.tar.gz" \
     "deb $archive huanghe main" "deb $archive huanghe-updates main" "deb $archive huanghe-security main"
