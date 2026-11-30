@@ -9,6 +9,7 @@ trap 'rm -rf "$tmp"' EXIT
 chmod 0755 "$tmp"
 install -m 0644 .build/archive/archive.gpg "$tmp/keyring.gpg"
 sed "s|/etc/apt/keyrings/openkylin.gpg|$tmp/keyring.gpg|" .build/archive/sources.list > "$tmp/sources.list"
+mapfile -t sources < "$tmp/sources.list"
 sudo mmdebstrap --mode=root --variant=essential --architectures="$arch" \
     --hook-dir=/usr/share/mmdebstrap/hooks/merged-usr \
     --aptopt='Acquire::Retries "3"' \
@@ -19,5 +20,5 @@ sudo mmdebstrap --mode=root --variant=essential --architectures="$arch" \
     --customize-hook="mkdir -p \"\$1/etc/apt/keyrings\"" \
     --customize-hook='upload .build/archive/archive.gpg /etc/apt/keyrings/openkylin.gpg' \
     --customize-hook='upload .build/archive/sources.list /etc/apt/sources.list' \
-    nile "$tmp/rootfs.tar.gz" "$tmp/sources.list"
+    nile "$tmp/rootfs.tar.gz" "${sources[@]}"
 mv "$tmp/rootfs.tar.gz" .build/rootfs.tar.gz
