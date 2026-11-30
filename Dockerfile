@@ -10,6 +10,7 @@ RUN apt-get -o APT::Update::Error-Mode=any update \
         build-essential clang git lld llvm rustc \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb \
     && useradd --create-home --uid 1000 --shell /bin/bash builder
+COPY .build/ccache-LICENSE.md /usr/local/share/doc/ccache/LICENSE.md
 COPY .build/ccache /usr/local/bin/ccache
 WORKDIR /home/builder
 USER builder

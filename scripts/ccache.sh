@@ -14,4 +14,5 @@ curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
     "https://github.com/ccache/ccache/releases/download/v4.14.3/$dir.tar.gz" -o "$tmp/ccache.tar.gz"
 echo "$sum  $tmp/ccache.tar.gz" | sha256sum -c -
 tar -xOf "$tmp/ccache.tar.gz" "$dir/ccache" > "$tmp/ccache"
+tar -xOf "$tmp/ccache.tar.gz" "$dir/LICENSE.md" > .build/ccache-LICENSE.md
 install -m 0755 "$tmp/ccache" .build/ccache

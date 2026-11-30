@@ -4,6 +4,8 @@ target=${1:?base, dev or kernel}
 image=${2:?image reference}
 arch=${3:?expected dpkg architecture}
 docker run --rm "$image" sh -ec '
+    . /etc/os-release
+    test "$ID/$VERSION_ID/$VERSION_CODENAME" = openkylin/3.0/huanghe
     test "$(dpkg --print-architecture)" = "$1"
     test -z "$(dpkg --audit)"
     dpkg-query -W apt bash ca-certificates openkylin-keyring

@@ -4,3 +4,4 @@
 .build/*
 !.build/rootfs.tar.gz
 !.build/ccache
+!.build/ccache-LICENSE.md

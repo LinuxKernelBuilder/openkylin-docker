@@ -23,7 +23,7 @@ docker run --rm -it openkylin:huanghe-base bash
 
 ## 来源、版本与架构
 
-默认构建 [huanghe 3.0](https://archive.openkylin.top/openkylin/dists/huanghe/)，包含 main 组件及对应 updates、security。该套件的签名元数据标记 Version 3.0。镜像标签使用套件名。yangtze (1.0)、nile (2.0)、nile.bedrock (2.0sp2) 已核对签名，未加入构建矩阵。bedrock 的独立索引缺少 apt、bash。其他架构（包括 loong64 和 riscv64）需另行验证完整依赖和运行时。
+默认构建 [huanghe 3.0](https://archive.openkylin.top/openkylin/dists/huanghe/)，包从[官方镜像名单](https://www.openkylin.top/downloads/mirrors-cn.html)中的 dotsrc 获取。测试时主站返回 404 的 base-files 14-ok3 在此镜像与签名索引校验和一致。包含 main 组件及对应 updates、security。该套件的签名元数据标记 Version 3.0。镜像标签使用套件名。yangtze (1.0)、nile (2.0)、nile.bedrock (2.0sp2) 已核对签名，未加入构建矩阵。bedrock 的独立索引缺少 apt、bash。其他架构（包括 loong64 和 riscv64）需另行验证完整依赖和运行时。
 
 `scripts/archive.sh` 对[官方密钥包](https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/)及提取出的 keyring 固定 SHA-256。此 keyring 与[上游固定提交](https://github.com/openkylin/openkylin-keyring/blob/ba475dba31370b7731e0b0c0dfd7c68d3fac531e/keyrings/openkylin-archive-keyring.gpg)一致，归档签名主密钥指纹为 `09FFC10EA273DD29A986B1108B313CEAFF592D96`。gpgv 检查三个 InRelease 并核对发行字段，APT 在引导和镜像内核对索引、软件包校验和。镜像源使用 HTTPS 和限定的 signed-by。密钥到期或轮换需要人工复核。ccache 从[官方发布](https://github.com/ccache/ccache/releases/tag/v4.14.3)获取，分架构校验 SHA-256。
 
