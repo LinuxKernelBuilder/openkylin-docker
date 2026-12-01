@@ -1,0 +1,228 @@
+name: openKylin images
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck build.sh scripts/*.sh scripts/registry/*.sh tests/kernel/*.sh
+      - name: Scan repository for exposed secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: '1'
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check native platform and signed release metadata
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          ./scripts/archive.sh
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: rootfs
+        with:
+          path: .build/rootfs.tar.gz
+          key: rootfs-noble-${{ matrix.arch }}-${{ hashFiles('scripts/archive.sh', 'scripts/bootstrap.sh', '.build/archive/*.InRelease') }}
+      - name: Bootstrap on the native runner
+        if: steps.rootfs.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mmdebstrap
+          ./scripts/bootstrap.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and test the base image
+        run: |
+          docker buildx build --load --target base --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t openkylin:2.0sp2-base .
+          ./scripts/smoke.sh base openkylin:2.0sp2-base "$ARCH"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.rootfs.outputs.cache-hit != 'true'
+        with:
+          path: .build/rootfs.tar.gz
+          key: ${{ steps.rootfs.outputs.cache-primary-key }}
+      - name: Build and test the compiler images
+        run: |
+          ./scripts/ccache.sh
+          for target in dev kernel; do
+            tag="openkylin:2.0sp2-$target"
+            docker buildx build --load --target "$target" --platform "linux/$ARCH" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$tag" .
+            ./scripts/smoke.sh "$target" "$tag" "$ARCH"
+          done
+      - name: Export tested images into a shared OCI layout
+        run: |
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends skopeo
+          fi
+          for target in base dev kernel; do
+            skopeo copy "docker-daemon:openkylin:2.0sp2-$target" "oci:.build/layout:$target"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images-${{ matrix.arch }}
+          path: .build/layout/
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  stage:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [lint, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digests: ${{ steps.candidates.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/registry/setup.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: images-*
+          path: layouts
+      - id: candidates
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          scripts/registry/stage.sh "ghcr.io/${GITHUB_REPOSITORY,,}" "$PWD/layouts" digests.json
+          echo "digests=$(jq -ce . digests.json)" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: [build, stage]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.stage.result == 'success' ||
+       (needs.stage.result == 'skipped' && (github.event_name == 'pull_request' || github.ref != 'refs/heads/main')))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ARCH: ${{ matrix.arch }}
+      CANDIDATES: ${{ needs.stage.outputs.digests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/registry/setup.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.stage.result == 'skipped'
+        with:
+          pattern: images-*
+          path: layouts
+      - name: Stage PR candidates in a loopback registry
+        if: needs.stage.result == 'skipped'
+        run: |
+          docker run -d --name pr-registry -p 127.0.0.1:5000:5000 registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+          if ! curl -fsS --retry 15 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:5000/v2/; then
+            docker logs pr-registry
+            exit 1
+          fi
+          regctl registry set localhost:5000 --tls disabled
+          repo=localhost:5000/openkylin
+          scripts/registry/stage.sh "$repo" "$PWD/layouts" digests.json
+          echo "IMAGE_REPO=$repo" >> "$GITHUB_ENV"
+      - name: Use the GHCR candidates for anonymous pull tests
+        if: needs.stage.result == 'success'
+        run: |
+          jq -ce . <<< "$CANDIDATES" > digests.json
+          echo "IMAGE_REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          mkdir -m 0700 "$RUNNER_TEMP/anonymous-docker"
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/anonymous-docker" >> "$GITHUB_ENV"
+      - name: Pull each index by digest and smoke-test on native hardware
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          for target in base dev kernel; do
+            ref="$IMAGE_REPO@$(jq -er --arg target "$target" '.[$target]' digests.json)"
+            docker pull --platform "linux/$ARCH" "$ref"
+            scripts/smoke.sh "$target" "$ref" "$ARCH"
+            echo "- linux/$ARCH $target verified at $ref" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Package and boot the downstream Minimal kernel
+        run: |
+          case "$ARCH" in amd64) qemu='qemu-system-x86' ;; arm64) qemu='qemu-system-arm' ;; esac
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "$qemu" busybox-static
+          tests/kernel/accept.sh "$IMAGE_REPO@$(jq -er .kernel digests.json)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: kernel-evidence-${{ matrix.arch }}
+          path: .build/kernel-evidence/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Rehearse tag promotion locally
+        if: needs.stage.result == 'skipped'
+        run: scripts/registry/promote.sh "$IMAGE_REPO" digests.json
+
+  publish:
+    needs: [stage, verify]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/registry/setup.sh
+      - name: Promote verified digests and record previous stable digests
+        env:
+          CANDIDATES: ${{ needs.stage.outputs.digests }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -ce . <<< "$CANDIDATES" > digests.json
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          scripts/registry/promote.sh "ghcr.io/${GITHUB_REPOSITORY,,}" digests.json
