@@ -13,4 +13,5 @@ static void __exit probe_exit(void)
 
 module_init(probe_init);
 module_exit(probe_exit);
+MODULE_DESCRIPTION("Verify external module compatibility in the booted test kernel");
 MODULE_LICENSE("GPL");

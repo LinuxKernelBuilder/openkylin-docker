@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the openKylin compiler image as the builder user.
 set -euo pipefail
+trap 'echo "Kernel packaging failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 arch=$(dpkg --print-architecture)
 version=${1:?kernel version}
 case "$arch" in amd64) karch=x86_64 ;; arm64) karch=arm64 ;; *) exit 2 ;; esac
@@ -29,5 +30,5 @@ dpkg-deb -x packages/linux-headers-*.deb headers
 cp /tests/probe.c module/
 echo 'obj-m := probe.o' > module/Makefile
 make -C "headers/usr/src/linux-headers-$release" M="$PWD/module" modules
-vermagic=$(modinfo -F vermagic module/probe.ko)
-test "${vermagic%% *}" = "$release"
+readelf -p .modinfo module/probe.ko | tee results/module-info.txt
+grep -F "vermagic=$release " results/module-info.txt

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Linux host: extract the kernel from its installable package and boot it in QEMU.
 set -euo pipefail
+trap 'echo "Kernel acceptance failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 image=${1:?kernel image}
 arch=$(dpkg --print-architecture)
 case "$arch" in
@@ -12,7 +13,7 @@ tests=$(cd "$(dirname "$0")" && pwd)
 inputs=$(mktemp -d)
 workspace=$(mktemp -d)
 trap 'rm -rf "$inputs"; sudo rm -rf "$workspace"' EXIT
-chmod 0755 "$inputs"
+chmod 0755 "$inputs" "$workspace"
 sudo chown 1000:1000 "$workspace"
 version=7.3.7
 consumer=bea8c7761fe0a4ece5d2c3d812c5a75cc11a3f63
@@ -22,19 +23,21 @@ fetch "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$version.tar.xz" "linu
 fetch "$url/common.config" common.config
 fetch "$url/$arch.config" "$arch.config"
 (cd "$inputs" && sha256sum --check --ignore-missing "$tests/inputs.sha256" && test -s "$arch.config" && test -s common.config)
-docker run --rm --network none -v "$workspace:/work" -v "$inputs:/inputs:ro" -v "$tests:/tests:ro" "$image" /tests/package.sh "$version"
-sudo chmod 0755 "$workspace"
+result_dir="$PWD/.build/kernel-evidence"
+mkdir -p "$result_dir"
+build_status=0
+docker run --rm --network none -v "$workspace:/work" -v "$inputs:/inputs:ro" -v "$tests:/tests:ro" "$image" /tests/package.sh "$version" || build_status=$?
+if [[ -d $workspace/results ]]; then cp "$workspace/results/"* "$result_dir/"; fi
+if (( build_status != 0 )); then exit "$build_status"; fi
 release=$(cat "$workspace/results/release")
-docker run --rm --network none --user 0 -v "$workspace/packages:/packages:ro" "$image" sh -ec '
+echo "Installing image and headers for $release in a fresh container"
+docker run --rm --network none --user 0 -v "$workspace/packages:/packages:ro" "$image" sh -exc '
     dpkg -i /packages/*.deb
     test -s "/boot/vmlinuz-$1"
     test -f "/lib/modules/$1/build/Makefile"
     test -z "$(dpkg --audit)"
 ' sh "$release"
 
-result_dir="$PWD/.build/kernel-evidence"
-mkdir -p "$result_dir"
-cp "$workspace/results/"* "$result_dir/"
 dpkg-deb --fsys-tarfile "$workspace"/packages/linux-image-*.deb | tar -xOf - "./boot/vmlinuz-$release" > "$inputs/kernel"
 if [[ $arch == arm64 ]] && gzip -t "$inputs/kernel" 2>/dev/null; then
     mv "$inputs/kernel" "$inputs/kernel.gz"
