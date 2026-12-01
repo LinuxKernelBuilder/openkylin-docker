@@ -109,3 +109,7 @@ sudo sed -i 's|/usr/lib/wsl/lib|/usr/lib/wsl/lib2|g' /etc/ld.so.conf.d/ld.wsl.co
 sudo ln -sf /usr/lib/wsl/lib2/libcuda.so.1.1 /usr/lib/wsl/lib2/libcuda.so.1
 sudo sed -i 's|/usr/lib/wsl/lib|/usr/lib/wsl/lib2|g' /etc/ld.so.conf.d/ld.wsl.conf
 ```
+
+## 统一平台的 Nile 构建
+
+Actions 中的 **Consume verified Nile rootfs** 使用 openkylin-rootfs v1.2.0 的 minimal 发行资产。amd64 与 arm64 在原生运行器校验生产者摘要，再执行封装并验证包内架构。产物可从本次运行的 Artifacts 下载。历史 Yangtze 构建入口保留。
