@@ -9,9 +9,13 @@ download() {
         --connect-timeout 15 --max-time 120 --retry 3 "$1" -o "$2"
 }
 keyring=$state/archive.gpg
-download "https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/openkylin-keyring_2022.05.12-ok3.tar.xz" "$state/keyring.tar.xz"
-echo "023b1af9e2ba8a56b9b6c939d7a12728e2644090f2de1966c98bfe262d96c0b9  $state/keyring.tar.xz" | sha256sum -c -
-tar -xOf "$state/keyring.tar.xz" openkylin-keyring-ok3/keyrings/openkylin-archive-keyring.gpg > "$keyring"
+# The upstream repository and archive contain the same pinned keyring.
+commit=ba475dba31370b7731e0b0c0dfd7c68d3fac531e
+if ! download "https://raw.githubusercontent.com/openkylin/openkylin-keyring/$commit/keyrings/openkylin-archive-keyring.gpg" "$keyring"; then
+    download "https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/openkylin-keyring_2022.05.12-ok3.tar.xz" "$state/keyring.tar.xz"
+    echo "023b1af9e2ba8a56b9b6c939d7a12728e2644090f2de1966c98bfe262d96c0b9  $state/keyring.tar.xz" | sha256sum -c -
+    tar -xOf "$state/keyring.tar.xz" openkylin-keyring-ok3/keyrings/openkylin-archive-keyring.gpg > "$keyring"
+fi
 echo "5743a461eaad03a40caddfb115d8dc77663e6565c2161c470dc5a94ea98df1f2  $keyring" | sha256sum -c -
 sources="$state/sources.list"
 : > "$sources"

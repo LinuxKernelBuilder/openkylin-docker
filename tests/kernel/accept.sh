@@ -22,7 +22,7 @@ fetch "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$version.tar.xz" "linu
 fetch "$url/common.config" common.config
 fetch "$url/$arch.config" "$arch.config"
 (cd "$inputs" && sha256sum --check --ignore-missing "$tests/inputs.sha256" && test -s "$arch.config" && test -s common.config)
-docker run --rm --network none -v "$workspace:/work" -v "$inputs:/inputs:ro" -v "$tests:/tests:ro" "$image" /tests/package.sh
+docker run --rm --network none -v "$workspace:/work" -v "$inputs:/inputs:ro" -v "$tests:/tests:ro" "$image" /tests/package.sh "$version"
 sudo chmod 0755 "$workspace"
 release=$(cat "$workspace/results/release")
 docker run --rm --network none --user 0 -v "$workspace/packages:/packages:ro" "$image" sh -ec '

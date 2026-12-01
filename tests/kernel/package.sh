@@ -2,7 +2,7 @@
 # Runs inside the openKylin compiler image as the builder user.
 set -euo pipefail
 arch=$(dpkg --print-architecture)
-version=7.3.7
+version=${1:?kernel version}
 case "$arch" in amd64) karch=x86_64 ;; arm64) karch=arm64 ;; *) exit 2 ;; esac
 cd /work
 tar -xf "/inputs/linux-$version.tar.xz"

@@ -25,7 +25,7 @@ docker run --rm -it openkylin:2.0sp2-base bash
 
 构建 openKylin 2.0 SP2，组合 nile 基础仓与 nile.bedrock 增量仓，并启用各自的 updates、security。两组均只使用 main 组件。包从[官方镜像名单](https://www.openkylin.top/downloads/mirrors-cn.html)中的 dotsrc 获取，信任锚来自官方归档。签名元数据分别标记 2.0 与 2.0sp2。yangtze (1.0) 只核对了签名。huanghe (3.0) 的签名可验证，实测时其 gpgv 需要的 libgcrypt20 和 libgpg-error0 版本高于签名索引所提供的版本，暂缓发布。loong64、riscv64 等其他架构未加入矩阵。
 
-`scripts/archive.sh` 对[官方密钥包](https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/)及提取出的 keyring 固定 SHA-256。此 keyring 与[上游固定提交](https://github.com/openkylin/openkylin-keyring/blob/ba475dba31370b7731e0b0c0dfd7c68d3fac531e/keyrings/openkylin-archive-keyring.gpg)一致，归档签名主密钥指纹为 `09FFC10EA273DD29A986B1108B313CEAFF592D96`。gpgv 检查六个 InRelease 并核对发行字段，APT 在引导和镜像内核对索引、软件包校验和。镜像源使用 HTTPS 和限定的 signed-by。密钥到期或轮换需要人工复核。ccache 从[官方发布](https://github.com/ccache/ccache/releases/tag/v4.14.3)获取，分架构校验 SHA-256。
+`scripts/archive.sh` 从[上游固定提交](https://github.com/openkylin/openkylin-keyring/blob/ba475dba31370b7731e0b0c0dfd7c68d3fac531e/keyrings/openkylin-archive-keyring.gpg)获取 keyring，遇到下载失败时从[官方密钥包](https://archive.openkylin.top/openkylin/pool/main/o/openkylin-keyring/)提取。两条路径均校验同一个固定 SHA-256，备用归档还单独校验包的 SHA-256，归档签名主密钥指纹为 `09FFC10EA273DD29A986B1108B313CEAFF592D96`。gpgv 检查六个 InRelease 并核对发行字段，APT 在引导和镜像内核对索引、软件包校验和。镜像源使用 HTTPS 和限定的 signed-by。密钥到期或轮换需要人工复核。ccache 从[官方发布](https://github.com/ccache/ccache/releases/tag/v4.14.3)获取，分架构校验 SHA-256。
 
 ## 测试与发布
 
