@@ -1,0 +1,8 @@
+#!/bin/busybox sh
+set -eu
+bb=/bin/busybox
+$bb mount -t sysfs sysfs /sys
+$bb insmod /probe.ko
+test -d /sys/module/probe
+echo "OPENKYLIN_BOOT_OK $($bb uname -r) $($bb uname -m) module=probe"
+$bb poweroff -f

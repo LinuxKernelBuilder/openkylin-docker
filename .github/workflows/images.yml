@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -21,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck build.sh scripts/*.sh
+      - run: shellcheck build.sh scripts/*.sh tests/kernel/*.sh
       - name: Scan repository for exposed secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -83,6 +87,20 @@ jobs:
               --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$tag" .
             ./scripts/smoke.sh "$target" "$tag" "$ARCH"
           done
+      - name: Package and boot the downstream Minimal kernel
+        run: |
+          case "$ARCH" in amd64) qemu='qemu-system-x86' ;; arm64) qemu='qemu-system-arm' ;; esac
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends "$qemu" busybox-static
+          tests/kernel/accept.sh openkylin:2.0sp2-kernel
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: kernel-evidence-${{ matrix.arch }}
+          path: .build/kernel-evidence/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Export tested image layers for publishing
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: docker save openkylin:2.0sp2-{base,dev,kernel} | gzip -1 > .build/images.tar.gz

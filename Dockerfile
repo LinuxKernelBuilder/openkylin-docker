@@ -23,7 +23,7 @@ USER 0
 # hadolint ignore=DL3008
 RUN apt-get -o APT::Update::Error-Mode=any update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        bc bison cpio debhelper dwarves fakeroot flex kmod libelf-dev \
+        bc bison cpio debhelper dwarves fakeroot flex kmod libdw-dev libelf-dev \
         libncurses-dev libssl-dev python3 rsync xz-utils zstd \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 USER 1000
