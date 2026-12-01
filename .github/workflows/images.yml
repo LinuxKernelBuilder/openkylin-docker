@@ -163,8 +163,11 @@ jobs:
       - name: Stage PR candidates in a loopback registry
         if: needs.stage.result == 'skipped'
         run: |
-          docker run -d --rm -p 127.0.0.1:5000:5000 registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
-          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:5000/v2/
+          docker run -d --name pr-registry -p 127.0.0.1:5000:5000 registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+          if ! curl -fsS --retry 15 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:5000/v2/; then
+            docker logs pr-registry
+            exit 1
+          fi
           regctl registry set localhost:5000 --tls disabled
           repo=localhost:5000/openkylin
           scripts/registry/stage.sh "$repo" "$PWD/layouts" digests.json
